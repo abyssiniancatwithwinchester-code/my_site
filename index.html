@@ -1,0 +1,602 @@
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>НефроКластер · k-means веб-двойник</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232A1E3F'/%3E%3Cpath d='M6 20c3-8 6-8 8 0s5 8 8 0' fill='none' stroke='%232FD08C' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F1EA; --surface:#FFFDF8; --surface2:#EFEAE0; --overlay:rgba(34,26,51,.46);
+  --line:#E2DBCB; --line2:#CFC6B0;
+  --ink:#221A33; --muted:#6B6478; --faint:#948DA3;
+  --plum:#2A1E3F; --plum2:#3A2B55; --on-plum:#F2EDFA; --lav:#EFE9F7;
+  --green:#18A05E; --green-bg:#E6F6EC;
+  --amber:#D98A0B; --amber-bg:#FDF3E0;
+  --red:#E5484D; --red-bg:#FDECEC;
+  --blue:#2E90FA; --blue-bg:#E8F2FE;
+  --magenta:#D6409F; --magenta-bg:#FBEAF4;
+  --mint:#2FD08C;
+  --shadow:0 12px 32px rgba(34,26,51,.10); --shadow-sm:0 3px 12px rgba(34,26,51,.08);
+  --r:16px; --disp:'Unbounded',sans-serif; --body:'Manrope',system-ui,sans-serif;
+  --top:64px;
+  --trk:#EAE4D6; --thb:#C9BFA6; --thh:#2A1E3F;
+}
+[data-theme="dark"]{
+  --bg:#141019; --surface:#1D1726; --surface2:#241C30; --overlay:rgba(5,3,10,.66);
+  --line:#332A44; --line2:#443859;
+  --ink:#EFEAF7; --muted:#A79FB8; --faint:#7C7490;
+  --plum:#1B1426; --plum2:#241B33; --on-plum:#EFEAF7; --lav:#2A2138;
+  --green:#3BE09A; --green-bg:#12301F;
+  --amber:#FFC24D; --amber-bg:#3A2C12;
+  --red:#FF6B6E; --red-bg:#3A1A1C;
+  --blue:#5CA8FF; --blue-bg:#12283E;
+  --magenta:#F06BB5; --magenta-bg:#38182B;
+  --mint:#3BE09A;
+  --shadow:0 14px 36px rgba(0,0,0,.5); --shadow-sm:0 3px 12px rgba(0,0,0,.4);
+  --trk:#1B1426; --thb:#443859; --thh:#2FD08C;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--body);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;min-height:100vh;overflow-x:hidden;transition:background .35s,color .35s}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:
+  radial-gradient(700px 460px at 90% -8%, color-mix(in srgb,var(--magenta) 12%,transparent),transparent 62%),
+  radial-gradient(620px 500px at -6% 106%, color-mix(in srgb,var(--mint) 12%,transparent),transparent 60%),
+  radial-gradient(520px 420px at 55% 116%, color-mix(in srgb,var(--blue) 9%,transparent),transparent 62%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.05;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+[data-theme="dark"] body::after{mix-blend-mode:screen;opacity:.04}
+*{scrollbar-width:thin;scrollbar-color:var(--thb) var(--trk)}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:var(--trk)}
+*::-webkit-scrollbar-thumb{background:var(--thb);border-radius:8px;border:2px solid var(--trk)}
+*::-webkit-scrollbar-thumb:hover{background:var(--thh)}
+::selection{background:color-mix(in srgb,var(--mint) 45%,transparent)}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select{font-family:inherit;font-size:14px;color:var(--ink)}
+a{color:var(--blue)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:6px}
+.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#top{position:fixed;top:0;left:0;right:0;height:var(--top);z-index:40;display:flex;align-items:center;gap:16px;padding:0 24px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:36px;height:36px;border-radius:11px;background:var(--plum);display:grid;place-items:center}
+.brand-mark svg{width:22px;height:22px}
+.brand-mark path{stroke:var(--mint);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-dasharray:40;stroke-dashoffset:40;animation:ecg 2.8s linear infinite}
+@keyframes ecg{0%{stroke-dashoffset:40}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-40}}
+.brand b{font-family:var(--disp);font-weight:900;font-size:16px}
+.brand span{display:block;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--magenta);font-weight:800}
+#top nav{display:flex;gap:4px;margin-left:auto}
+#top nav a{padding:8px 12px;border-radius:10px;font-weight:700;font-size:13.5px;color:var(--muted);text-decoration:none;transition:.18s}
+#top nav a:hover{color:var(--ink);background:var(--surface2)}
+.icon-btn{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line);background:var(--surface);transition:.2s}
+.icon-btn:hover{color:var(--magenta);border-color:var(--magenta);transform:translateY(-1px)}
+main{max-width:1240px;margin:0 auto;padding:calc(var(--top) + 26px) 24px 60px}
+section{scroll-margin-top:calc(var(--top) + 16px)}
+.pagehead{margin-bottom:22px}
+.pagehead h1{font-family:var(--disp);font-size:clamp(24px,3.4vw,36px);font-weight:900;line-height:1.15}
+.pagehead h1 em{font-style:normal;color:var(--magenta)}
+.pagehead p{color:var(--muted);max-width:720px;margin:6px 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip-stat{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:30px;background:var(--surface);border:1px solid var(--line);font-size:12.5px;font-weight:800}
+.chip-stat i{width:8px;height:8px;border-radius:50%}
+.grid{display:grid;grid-template-columns:390px 1fr;gap:18px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow-sm)}
+.panel h2{font-family:var(--disp);font-size:16px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:9px}
+.panel .sub{font-size:12.5px;color:var(--faint);margin-bottom:16px}
+.feat{margin-bottom:14px}
+.feat .fl{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;font-weight:800;margin-bottom:5px}
+.feat .fl span{color:var(--faint);font-weight:600}
+.feat .fr{display:flex;gap:10px;align-items:center}
+.feat input[type=range]{flex:1;accent-color:var(--plum);height:22px}
+[data-theme="dark"] .feat input[type=range]{accent-color:var(--mint)}
+.feat input[type=number]{width:86px;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:700;font-variant-numeric:tabular-nums;outline:none;transition:.18s}
+.feat input[type=number]:focus{border-color:var(--magenta);background:var(--surface)}
+.feat.invalid input[type=number]{border-color:var(--red)}
+.feat .err{display:none;font-size:11px;color:var(--red);font-weight:700;margin-top:3px}
+.feat.invalid .err{display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;font-weight:800;font-size:13.5px;transition:.2s}
+.btn-primary{background:var(--plum);color:var(--on-plum);box-shadow:0 6px 18px color-mix(in srgb,var(--plum) 34%,transparent)}
+[data-theme="dark"] .btn-primary{background:var(--mint);color:#1B1426}
+.btn-primary:hover{transform:translateY(-2px)}
+.btn-ghost{border:1.5px solid var(--line2);color:var(--muted);background:var(--surface)}
+.btn-ghost:hover{border-color:var(--magenta);color:var(--magenta)}
+.btn-ex{padding:7px 12px;border-radius:10px;border:1.5px dashed var(--line2);font-size:12.5px;font-weight:800;color:var(--muted);background:var(--surface2);transition:.15s}
+.btn-ex:hover{border-color:var(--blue);color:var(--blue)}
+.lbl-input{width:100%;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;margin-top:4px}
+.lbl-input:focus{border-color:var(--magenta)}
+.result-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.cluster-badge{font-family:var(--disp);font-weight:900;font-size:15px;padding:8px 16px;border-radius:12px;color:#fff}
+.c0{background:var(--green)} .c1{background:var(--amber)} .c2{background:var(--red)}
+.group-name{font-weight:800;font-size:14px}
+.rec{background:var(--lav);border-left:3px solid var(--magenta);border-radius:10px;padding:10px 14px;font-size:13.5px;font-weight:600;margin:10px 0}
+.kv{font-size:13px;color:var(--muted);margin:4px 0;font-variant-numeric:tabular-nums}
+.kv b{color:var(--ink)}
+.bars{margin:14px 0}
+.dbar{display:grid;grid-template-columns:70px 1fr 62px;gap:10px;align-items:center;margin-bottom:7px;font-size:12px;font-weight:800}
+.dbar .track{height:10px;border-radius:6px;background:var(--surface2);overflow:hidden}
+.dbar .fill{height:100%;border-radius:6px;transition:width .5s cubic-bezier(.2,.8,.3,1)}
+.dbar.win .track{box-shadow:0 0 0 2px color-mix(in srgb,var(--mint) 60%,transparent)}
+.dbar .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.scatter-wrap{margin-top:8px}
+.scatter-wrap svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;font-weight:700;color:var(--muted);margin-top:8px}
+.legend i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+.legend .dia{width:9px;height:9px;transform:rotate(45deg);border-radius:2px}
+select.sel{background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;outline:none}
+select.sel:focus{border-color:var(--magenta)}
+.sec-title{font-family:var(--disp);font-size:20px;font-weight:900;margin:38px 0 6px;display:flex;align-items:center;gap:10px}
+.sec-title i{width:10px;height:10px;border-radius:3px}
+.sec-sub{color:var(--muted);font-size:13.5px;margin-bottom:16px;max-width:820px}
+.model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;position:relative;overflow:hidden}
+.mcard::after{content:"";position:absolute;right:-24px;top:-24px;width:84px;height:84px;border-radius:50%;background:color-mix(in srgb,var(--mc,var(--mint)) 14%,transparent)}
+.mcard .ml{font-size:11px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint)}
+.mcard .mv{font-family:var(--disp);font-size:26px;font-weight:900;color:var(--mc,var(--ink));margin:4px 0;font-variant-numeric:tabular-nums}
+.mcard .ms{font-size:12px;color:var(--muted);font-weight:600}
+.sbar{display:grid;grid-template-columns:64px 1fr 48px;gap:8px;align-items:center;font-size:12px;font-weight:800;margin-bottom:6px}
+.sbar .track{height:9px;border-radius:5px;background:var(--surface2);overflow:hidden}
+.sbar .fill{height:100%;border-radius:5px}
+table.ct{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+table.ct th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);padding:6px 8px;border-bottom:1.5px solid var(--line2)}
+table.ct td{padding:7px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;font-weight:600}
+table.ct tr:last-child td{border-bottom:none}
+.kbars{display:flex;gap:10px;align-items:flex-end;height:90px;margin-top:10px}
+.kbar{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+.kbar .col{width:100%;border-radius:6px 6px 0 0;transition:height .6s}
+.kbar span{font-size:11px;font-weight:800;color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.searchbox{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--line);border-radius:11px;padding:8px 12px;flex:1;min-width:180px;color:var(--faint)}
+.searchbox input{border:none;background:none;outline:none;flex:1;font-size:13.5px}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.view-chip{padding:6px 13px;border-radius:9px;background:var(--surface2);border:1px dashed var(--line2);font-size:12px;font-weight:800;color:var(--muted);transition:.15s}
+.view-chip:hover,.view-chip.on{border-color:var(--magenta);color:var(--magenta)}
+.bulkbar{display:flex;align-items:center;gap:12px;background:var(--plum);color:var(--on-plum);border-radius:12px;padding:10px 16px;margin-bottom:12px}
+.bulkbar .btn-ghost{background:transparent;color:var(--on-plum);border-color:color-mix(in srgb,var(--on-plum) 35%,transparent)}
+.btn-danger{background:var(--red);color:#fff;font-weight:800;padding:9px 15px;border-radius:11px;font-size:13px}
+.jlist{display:flex;flex-direction:column;gap:9px}
+.jrow{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:12px 15px;cursor:pointer;transition:.18s}
+.jrow:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);border-color:var(--line2)}
+.jrow.dragging{opacity:.45}
+.jrow.drop-before{box-shadow:0 -3px 0 0 var(--mint)}
+.jrow.drop-after{box-shadow:0 3px 0 0 var(--mint)}
+.jrow .cb{width:17px;height:17px;accent-color:var(--magenta)}
+.jrow .who{flex:1;min-width:0}
+.jrow .who b{display:block;font-size:14px}
+.jrow .who span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.jbadge{font-size:11px;font-weight:900;padding:4px 10px;border-radius:8px;color:#fff;white-space:nowrap}
+.jrow .dt{font-size:12px;color:var(--faint);font-weight:700;white-space:nowrap}
+.jrow .drag{color:var(--faint)}
+.empty-j{text-align:center;padding:36px;color:var(--muted);font-size:13.5px}
+.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.acard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.acard h3{font-size:14.5px;font-weight:800;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.acard p,.acard li{font-size:13px;color:var(--muted)}
+.acard ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.formula{font-family:ui-monospace,Consolas,monospace;background:var(--surface2);border-radius:9px;padding:8px 12px;font-size:12.5px;margin:6px 0;color:var(--ink)}
+footer{border-top:1px solid var(--line);padding:20px 24px;text-align:center;font-size:12px;color:var(--faint)}
+.scrim{position:fixed;inset:0;background:var(--overlay);z-index:60;backdrop-filter:blur(3px);animation:fade .2s both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(430px,100vw);z-index:65;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow);padding:24px;overflow-y:auto;animation:dr .3s cubic-bezier(.2,.8,.3,1) both}
+@keyframes dr{from{transform:translateX(60px);opacity:0}to{transform:none;opacity:1}}
+.drawer h3{font-family:var(--disp);font-size:17px;margin:6px 0 2px}
+.drawer .dd{font-size:12.5px;color:var(--faint);font-weight:700;margin-bottom:14px}
+.drawer .x{position:absolute;top:16px;right:16px}
+.d-actions{display:flex;gap:9px;margin-top:16px}
+#toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:9px;align-items:center}
+.toast{display:flex;align-items:center;gap:12px;background:var(--plum);color:var(--on-plum);padding:12px 18px;border-radius:13px;box-shadow:var(--shadow);font-size:13.5px;font-weight:700;animation:ti .3s cubic-bezier(.2,.9,.3,1.2) both;max-width:92vw}
+@keyframes ti{from{opacity:0;transform:translateY(18px) scale(.95)}to{opacity:1;transform:none}}
+.toast.out{animation:to .25s both}
+@keyframes to{to{opacity:0;transform:translateY(12px) scale(.96)}}
+.toast .t-act{color:var(--mint);font-weight:900;text-transform:uppercase;font-size:12px;letter-spacing:.6px;padding:4px 8px;border-radius:7px}
+.toast .t-act:hover{background:color-mix(in srgb,var(--mint) 16%,transparent)}
+.js .reveal{opacity:0;transform:translateY(20px);transition:opacity .6s,transform .6s}
+.js .reveal.in{opacity:1;transform:none}.pulse-pt{animation:pp 1.6s ease-in-out infinite}
+@keyframes pp{0%,100%{opacity:1}50%{opacity:.45}}
+@media(max-width:960px){
+  .grid{grid-template-columns:1fr}
+  .about-grid{grid-template-columns:1fr}
+  #top nav{display:none}
+  main{padding:calc(var(--top) + 18px) 14px 50px}
+}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="brand">
+    <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M3 15c3-8 6-8 8 0s5 8 8 0"/></svg></div>
+    <div><b>НефроКластер</b><span>k-means · k=3</span></div>
+  </div>
+  <nav>
+    <a href="#form">Форма</a><a href="#model">Модель</a><a href="#journal">Журнал</a><a href="#about">О данных</a>
+  </nav>
+  <button class="icon-btn" data-action="theme" aria-label="Сменить тему" id="themeBtn"></button>
+</header>
+
+<main>
+  <div class="pagehead reveal">
+    <h1>Кластеризация пациентов с ХБП <em>по лабораторному профилю</em></h1>
+    <p>Веб-двойник Tkinter-приложения: та же обученная модель k-means (k=3), те же медианы, z-score и центроиды. Введите показатели — кластер и рекомендация обновляются вживую.</p>
+    <div class="chips">
+      <span class="chip-stat"><i style="background:var(--mint)"></i>silhouette <b id="silChip">0.454</b></span>
+      <span class="chip-stat"><i style="background:var(--green)"></i>лёгкая · 738</span>
+      <span class="chip-stat"><i style="background:var(--amber)"></i>средняя · 100</span>
+      <span class="chip-stat"><i style="background:var(--red)"></i>тяжёлая · 312</span>
+      <span class="chip-stat"><i style="background:var(--blue)"></i>1150 пациентов</span>
+    </div>
+  </div>
+
+  <section id="form" class="grid">
+    <div class="panel reveal">
+      <h2><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg>Лабораторные показатели</h2>
+      <div class="sub">Пустое поле заполняется медианой набора. Ползунки и поля синхронизированы.</div>
+      <div id="feats"></div>
+      <div class="row">
+        <button class="btn-ex" data-action="example" data-i="0">Пример 1</button>
+        <button class="btn-ex" data-action="example" data-i="1">Пример 2</button>
+        <button class="btn-ex" data-action="example" data-i="2">Пример 3</button>
+        <button class="btn-ghost btn" data-action="reset">Сброс</button>
+      </div>
+      <label style="font-size:12px;font-weight:800;color:var(--faint)">Метка пациента (для журнала)</label>
+      <input class="lbl-input" id="labelInput" placeholder="Например: Пациент А-104">
+      <div class="row">
+        <button class="btn btn-primary" data-action="compute">Определить кластер</button>
+        <button class="btn btn-ghost" data-action="save" id="saveBtn">Сохранить в журнал</button>
+      </div>
+    </div>
+
+    <div class="panel reveal">
+      <div class="result-head">
+        <h2 style="margin:0"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>Результат</h2>
+        <select class="sel" id="projSel" style="margin-left:auto" aria-label="Проекция">
+          <option value="cu">Crea × Urea</option>
+          <option value="ch">Crea × HGB</option>
+          <option value="cg">Crea × Glu</option>
+        </select>
+      </div>
+      <div id="result"></div>
+      <div class="bars" id="bars"></div>
+      <div class="scatter-wrap"><svg id="scatter" viewBox="0 0 640 340"></svg></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <h2 class="sec-title reveal" id="model"><i style="background:var(--blue)"></i>Модель и метрики</h2>
+  <p class="sec-sub reveal">Обучено в Colab на гармонизированном наборе CKD (Ирак + Индия). Ниже — метрики качества и центроиды в исходных единицах.</p>
+  <div class="model-grid">
+    <div class="mcard reveal" style="--mc:var(--mint)"><div class="ml">Silhouette score</div><div class="mv" data-count="0.454" data-dec="3">0</div><div class="ms">диапазон −1…1; 0.454 — осмысленная умеренная структура</div></div>
+    <div class="mcard reveal" style="--mc:var(--blue)"><div class="ml">Пациентов</div><div class="mv" data-count="1150" data-dec="0">0</div><div class="ms">738 + 100 + 312 по кластерам</div>
+      <div style="margin-top:10px">
+        <div class="sbar"><span>лёгкая</span><div class="track"><div class="fill" style="width:64.2%;background:var(--green)"></div></div><span>738</span></div>
+        <div class="sbar"><span>средняя</span><div class="track"><div class="fill" style="width:8.7%;background:var(--amber)"></div></div><span>100</span></div>
+        <div class="sbar"><span>тяжёлая</span><div class="track"><div class="fill" style="width:27.1%;background:var(--red)"></div></div><span>312</span></div>
+      </div>
+    </div>
+    <div class="mcard reveal" style="--mc:var(--magenta)"><div class="ml">Выбор k (silhouette)</div><div class="ms">k=3 почти оптимален и клинически интерпретируем</div>
+      <div class="kbars" id="kbars"></div>
+    </div>
+    <div class="mcard reveal" style="--mc:var(--amber);grid-column:1/-1"><div class="ml">Центроиды кластеров (исходные единицы)</div>
+      <table class="ct"><thead><tr><th>Кластер</th><th>Группа</th><th>Crea</th><th>HGB</th><th>Urea</th><th>Glu</th><th>n</th></tr></thead><tbody id="ctBody"></tbody></table>
+    </div>
+  </div>
+
+  <h2 class="sec-title reveal" id="journal"><i style="background:var(--magenta)"></i>Журнал оценок</h2>
+  <p class="sec-sub reveal">Сохранённые результаты классификации. Поиск, фильтр по кластеру, сортировка, сохранённые виды, массовое удаление с отменой и перетаскивание в режиме «Мой порядок».</p>
+  <div class="toolbar reveal">
+    <div class="searchbox"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="jSearch" placeholder="Поиск по метке пациента…"></div>
+    <select class="sel" id="jCluster"><option value="all">Все кластеры</option><option value="0">лёгкая</option><option value="1">средняя</option><option value="2">тяжёлая</option></select>
+    <select class="sel" id="jSort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="cluster">По кластеру</option><option value="manual">Мой порядок</option></select>
+    <button class="btn btn-ghost" data-action="bulk">Выбрать</button>
+    <button class="btn btn-ghost" data-action="csv">CSV</button>
+    <button class="btn btn-ghost" data-action="json">JSON</button>
+  </div>
+  <div class="views reveal" id="views"></div>
+  <div id="bulkbar"></div>
+  <div class="jlist" id="jlist"></div>
+
+  <h2 class="sec-title reveal" id="about"><i style="background:var(--green)"></i>О данных и методе</h2>
+  <p class="sec-sub reveal">Всё, что нужно для отчёта: источник, коды, формулы и признаки.</p>
+  <div class="about-grid">
+    <div class="acard reveal"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/></svg>Набор данных</h3>
+      <p>Chronic Kidney Disease (CKD), гармонизированные версии двух когорт (Ирак и Индия), 1150 строк. Источник: Zenodo, запись 18905797.</p>
+      <p style="margin:6px 0"><a href="https://zenodo.org/records/18905797#1" target="_blank" rel="noopener">zenodo.org/records/18905797</a></p>
+      <p>Титульное заболевание: хроническая болезнь почки, <b>МКБ-10 N18</b>. Целевая переменная CKD в k-means не используется (обучение без учителя). Альбумин и АД в гармонизированной версии отсутствуют — профиль собран из доступных маркеров.</p>
+    </div>
+    <div class="acard reveal"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7"/></svg>Признаки и preprocessing</h3>
+      <table class="ct"><thead><tr><th>Признак</th><th>Тип</th><th>Ед.</th><th>Медиана</th></tr></thead><tbody>
+        <tr><td>Crea (креатинин)</td><td>float64</td><td>мг/дл</td><td>1.83</td></tr>
+        <tr><td>HGB (гемоглобин)</td><td>float64</td><td>г/дл</td><td>11.5</td></tr>
+        <tr><td>Urea (мочевина)</td><td>float64</td><td>мг/дл</td><td>58.2</td></tr>
+        <tr><td>Glu (глюкоза)</td><td>float64</td><td>мг/дл</td><td>120.0</td></tr>
+      </tbody></table>
+      <p style="margin-top:8px">Пропуски → медиана; затем z-score: <span class="formula">z = (x − μ) / σ</span> Обязательна для k-means, иначе глюкоза «задавит» креатинин в расстояниях.</p>
+    </div>
+    <div class="acard reveal"><h3><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>Метрики: формулы</h3>
+      <p><b>Silhouette.</b> a(i) — среднее расстояние до своего кластера, b(i) — минимальное среднее до чужого:</p>
+      <div class="formula">s(i) = (b(i) − a(i)) / max(a(i), b(i));  S = mean s(i)</div>
+      <p><b>Центроид</b> — среднее признаков кластера; <b>размер</b> — число пациентов. Кластеры упорядочены по severity = z(Crea)+z(Urea)−z(HGB).</p>
+      <p style="margin-top:6px"><a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.silhouette_score.html" target="_blank" rel="noopener">sklearn: silhouette_score</a> · <a href="https://en.wikipedia.org/wiki/Silhouette_(clustering)" target="_blank" rel="noopener">Wikipedia: Silhouette</a> · <a href="https://scikit-learn.org/stable/modules/clustering.html#k-means" target="_blank" rel="noopener">sklearn: k-means</a></p>
+    </div>
+    <div class="acard reveal"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Как работает предсказание</h3>
+      <p>Модель «заморожена» в константах (медианы, μ, σ, центроиды). Для нового пациента: импутация медианой → z-score → евклидово расстояние до трёх центроидов → ближайший = кластер. Приложение не обучает заново — применяет обученные параметры, как и Tkinter-версия.</p>
+      <p style="margin-top:6px">Кластер 1 — средняя по почечным маркерам, но с выраженной гипергликемией (Glu ≈ 341): диабетический подпрофиль, выделенный k-means самостоятельно.</p>
+    </div>
+  </div>
+</main>
+<footer>Учебный прототип · не является медицинской рекомендацией · данные: Zenodo CKD (harmonized)</footer>
+<div id="drawerRoot"></div>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+document.documentElement.classList.add('js');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'j'+Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const FEATS=[
+ {k:'Crea',name:'Креатинин',unit:'мг/дл',min:0.2,max:15,step:0.01,med:1.83},
+ {k:'HGB',name:'Гемоглобин',unit:'г/дл',min:3,max:20,step:0.1,med:11.5},
+ {k:'Urea',name:'Мочевина',unit:'мг/дл',min:5,max:300,step:0.1,med:58.2},
+ {k:'Glu',name:'Глюкоза',unit:'мг/дл',min:20,max:600,step:1,med:120}];
+const MEAN=[3.2701678260869564,11.606782608695651,76.61241739130435,142.94619130434782];
+const SCALE=[4.114396800272827,3.6368317668771963,56.396881266529284,76.89131139538804];
+const CENT=[[-0.4096,0.3168,-0.5179,-0.3305],[-0.1984,-0.1116,-0.032,2.5726],[1.0232,-0.7071,1.2241,-0.0447]];
+const GROUP={0:'лёгкая',1:'средняя · диабетический подпрофиль',2:'тяжёлая'};
+const SHORT={0:'лёгкая',1:'средняя',2:'тяжёлая'};
+const REC={0:'наблюдение у терапевта, контроль анализов 1 раз в 6–12 мес',
+ 1:'плановая консультация нефролога и эндокринолога, контроль 1 раз в 3–6 мес',
+ 2:'срочное направление к нефрологу, расширенное обследование'};
+const CCOL=['var(--green)','var(--amber)','var(--red)'];
+const SIZES=[738,100,312];
+const KSCAN=[{k:2,s:0.416},{k:3,s:0.454},{k:4,s:0.458},{k:5,s:0.372}];
+const EX=[[1.2,13.5,40,95],[2.2,11,70,320],[7,9,150,140]];
+const centOrig=i=>CENT[i].map((z,j)=>z*SCALE[j]+MEAN[j]);
+function compute(vals){const z=vals.map((v,j)=>(v-MEAN[j])/SCALE[j]);
+ const d=CENT.map(c=>c.reduce((a,cv,j)=>a+(z[j]-cv[j])**2,0));
+ return {z,d,k:d.indexOf(Math.min(...d))};}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const CLOUD=(()=>{const r=mulberry(42);const g=()=> (r()+r()+r()+r()-2)/2;const out=[];
+ const spread=[[0.6,1.2,20,40],[0.5,1.0,15,60],[2.0,1.2,30,40]];const ns=[46,14,26];
+ for(let i=0;i<3;i++){const co=centOrig(i);for(let n=0;n<ns[i];n++){
+   const v=co.map((m,j)=>Math.min(FEATS[j].max,Math.max(FEATS[j].min,m+g()*spread[i][j])));out.push({v,c:i});}}
+ return out;})();
+const S={vals:[...EX[0]],last:null,proj:'cu',journal:[],filter:{q:'',cluster:'all',sort:'new'},
+ bulk:false,selected:new Set(),drawerId:null,editId:null,views:[
+  {name:'Все',cluster:'all'},{name:'Лёгкие',cluster:'0'},{name:'Диабетический',cluster:'1'},{name:'Тяжёлые',cluster:'2'}],
+ dragId:null};
+let undoPending=null;
+function seedJournal(){
+ const seed=[['Пациент А-104','2026-12-18',[1.5,12.8,48,118]],['Пациент Б-211','2026-12-17',[2.4,11.2,75,341]],
+  ['Пациент В-317','2026-12-16',[7.5,9.0,146,140]],['Пациент А-118','2026-12-15',[1.3,13.2,44,102]],
+  ['Пациент В-329','2026-12-14',[6.8,9.4,138,150]]];
+ S.journal=seed.map(([label,date,v])=>({id:uid(),label,date,vals:v,cluster:compute(v).k}));
+}
+function toast(msg,opts={}){const el=document.createElement('div');el.className='toast';
+ el.innerHTML='<span>'+esc(msg)+'</span>'+(opts.action?'<button class="t-act" data-action="'+opts.action+'">'+esc(opts.label||'Отменить')+'</button>':'');
+ $('#toasts').appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),260);},opts.ms||4200);}
+function commitUndo(){if(undoPending){clearTimeout(undoPending.timer);undoPending=null;}}
+function deleteIds(ids){commitUndo();const removed=S.journal.filter(j=>ids.includes(j.id));
+ S.journal=S.journal.filter(j=>!ids.includes(j.id));saveJ();
+ undoPending={items:removed,timer:setTimeout(()=>undoPending=null,6000)};
+ toast(removed.length===1?'Оценка удалена':'Удалено оценок: '+removed.length,{action:'undo',ms:6000});
+ if(S.drawerId&&ids.includes(S.drawerId))closeDrawer();renderJournal();}
+function undo(){if(!undoPending)return;clearTimeout(undoPending.timer);S.journal.push(...undoPending.items);undoPending=null;saveJ();renderJournal();toast('Оценки восстановлены');}
+function saveJ(){try{localStorage.setItem('nefro.journal',JSON.stringify(S.journal));}catch(e){}}
+function loadJ(){try{const d=JSON.parse(localStorage.getItem('nefro.journal'));if(Array.isArray(d)&&d.length)S.journal=d;else seedJournal();}catch(e){seedJournal();}}
+/* form */
+function buildFeats(){$('#feats').innerHTML=FEATS.map((f,i)=>
+ '<div class="feat" id="feat'+i+'"><div class="fl"><label for="num'+i+'">'+f.name+'</label><span>'+f.unit+'</span></div>'+
+ '<div class="fr"><input type="range" id="rng'+i+'" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" data-i="'+i+'" aria-label="'+f.name+' ползунок">'+
+ '<input type="number" id="num'+i+'" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" data-i="'+i+'" placeholder="'+f.med+'"></div>'+
+ '<div class="err">Введите положительное число</div></div>').join('');}
+function setForm(vals){vals.forEach((v,i)=>{$('#num'+i).value=v;$('#rng'+i).value=Math.min(FEATS[i].max,Math.max(FEATS[i].min,v));$('#feat'+i).classList.remove('invalid');});}
+function readForm(){const vals=[];let bad=false;const imputed=[];
+ FEATS.forEach((f,i)=>{const raw=$('#num'+i).value.trim().replace(',','.');let v;
+  if(raw===''){v=f.med;imputed.push(f.k);}else{v=parseFloat(raw);if(isNaN(v)||v<=0){bad=true;$('#feat'+i).classList.add('invalid');return;}}
+  $('#feat'+i).classList.remove('invalid');vals.push(v);});
+ if(bad)return null;return {vals,imputed};}
+function liveUpdate(){const r=readForm();if(!r)return;S.vals=r.vals;S.last={...compute(r.vals),vals:r.vals,imputed:r.imputed};renderResult();renderScatter();}
+function renderResult(){const L=S.last;if(!L)return;const co=centOrig(L.k);
+ $('#result').innerHTML='<div class="result-head"><span class="cluster-badge c'+L.k+'">Кластер №'+L.k+'</span><span class="group-name">'+GROUP[L.k]+'</span></div>'+
+ '<div class="rec">'+REC[L.k]+'</div>'+
+ '<div class="kv">Профиль кластера (средние): <b>'+FEATS.map((f,j)=>f.k+' '+co[j].toFixed(2)).join(' · ')+'</b></div>'+
+ '<div class="kv">Введённые значения: <b>'+L.vals.map(v=>v.toFixed(2)).join(' · ')+'</b></div>'+
+ (L.imputed.length?'<div class="kv" style="color:var(--amber)">Заполнено медианой: <b>'+L.imputed.join(', ')+'</b></div>':'');
+ const mx=Math.max(...L.d)||1;
+ $('#bars').innerHTML=L.d.map((d,i)=>'<div class="dbar'+(i===L.k?' win':'')+'"><span style="color:'+CCOL[i]+'">№'+i+' '+SHORT[i]+'</span><div class="track"><div class="fill" style="width:'+(d/mx*100).toFixed(1)+'%;background:'+CCOL[i]+'"></div></div><span class="val">'+d.toFixed(2)+'</span></div>').join('');}
+function renderScatter(){const L=S.last;const P={cu:[0,2],ch:[0,1],cg:[0,3]}[S.proj];
+ const xi=P[0],yi=P[1];const pts=CLOUD.map(p=>[p.v[xi],p.v[yi],p.c]);
+ const cs=centOrig(0).map((_,j)=>j);const cents=[0,1,2].map(i=>{const c=centOrig(i);return [c[xi],c[yi],i];});
+ let all=pts.concat(cents);if(L)all=all.concat([[L.vals[xi],L.vals[yi],-1]]);
+ const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+ const xmn=Math.min(...xs),xmx=Math.max(...xs),ymn=Math.min(...ys),ymx=Math.max(...ys);
+ const px=(xmx-xmn)*.08||1,py=(ymx-ymn)*.08||1;
+ const X=v=>50+(v-(xmn-px))/((xmx+px)-(xmn-px))*560;
+ const Y=v=>300-(v-(ymn-py))/((ymx+py)-(ymn-py))*270;
+ let g='';for(let i=0;i<=4;i++){const yy=30+i*67.5;g+='<line x1="50" y1="'+yy+'" x2="610" y2="'+yy+'" stroke="var(--line)" stroke-width="1"/>';
+   const vv=(ymn-py)+((ymx+py)-(ymn-py))*(1-i/4);g+='<text x="44" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="var(--faint)" font-weight="700">'+vv.toFixed(0)+'</text>';
+   const xx=50+i*140;const hv=(xmn-px)+((xmx+px)-(xmn-px))*i/4;g+='<text x="'+xx+'" y="322" text-anchor="middle" font-size="10" fill="var(--faint)" font-weight="700">'+hv.toFixed(1)+'</text>';}
+ let dots=pts.map(p=>'<circle cx="'+X(p[0]).toFixed(1)+'" cy="'+Y(p[1]).toFixed(1)+'" r="3.2" fill="'+CCOL[p[2]]+'" opacity=".75"><title>'+SHORT[p[2]]+': '+FEATS[xi].k+' '+p[0].toFixed(2)+', '+FEATS[yi].k+' '+p[1].toFixed(2)+'</title></circle>').join('');
+ let cd=cents.map(c=>'<path d="M'+X(c[0])+' '+(Y(c[1])-7)+'L'+(X(c[0])+7)+' '+Y(c[1])+'L'+X(c[0])+' '+(Y(c[1])+7)+'L'+(X(c[0])-7)+' '+Y(c[1])+'Z" fill="'+CCOL[c[2]]+'" stroke="var(--surface)" stroke-width="2"><title>центроид '+SHORT[c[2]]+'</title></path>').join('');
+ let pt='';if(L){pt='<circle class="pulse-pt" cx="'+X(L.vals[xi])+'" cy="'+Y(L.vals[yi])+'" r="7" fill="var(--blue)" stroke="var(--surface)" stroke-width="2.5"><title>текущий пациент</title></circle>';}
+ $('#scatter').innerHTML=g+dots+cd+pt+'<text x="330" y="336" text-anchor="middle" font-size="11" fill="var(--muted)" font-weight="800">'+FEATS[xi].k+' ('+FEATS[xi].unit+')</text><text x="14" y="20" font-size="11" fill="var(--muted)" font-weight="800">'+FEATS[yi].k+' ('+FEATS[yi].unit+')</text>';
+ $('#legend').innerHTML=[0,1,2].map(i=>'<span><i style="background:'+CCOL[i]+'"></i>'+SHORT[i]+'</span>').join('')+
+  '<span><i class="dia" style="background:var(--magenta)"></i>центроиды</span><span><i style="background:var(--blue)"></i>текущий пациент</span><span style="color:var(--faint)">облако — демо-выборка вокруг центроидов</span>';}
+/* journal */
+function filteredJ(){let l=[...S.journal];const f=S.filter;
+ if(f.q)l=l.filter(j=>j.label.toLowerCase().includes(f.q.toLowerCase()));
+ if(f.cluster!=='all')l=l.filter(j=>String(j.cluster)===f.cluster);
+ if(f.sort==='new')l.sort((a,b)=>b.date.localeCompare(a.date));
+ else if(f.sort==='old')l.sort((a,b)=>a.date.localeCompare(b.date));
+ else if(f.sort==='cluster')l.sort((a,b)=>a.cluster-b.cluster);
+ return l;}
+function renderViews(){$('#views').innerHTML=S.views.map((v,i)=>'<button class="view-chip'+(S.filter.cluster===v.cluster?' on':'')+'" data-action="view" data-i="'+i+'">'+esc(v.name)+'</button>').join('')+
+ '<button class="view-chip" data-action="saveview">＋ Сохранить вид</button>';}
+function renderJournal(){renderViews();
+ $('#bulkbar').innerHTML=S.bulk?'<div class="bulkbar"><b>Выбрано: '+S.selected.size+'</b><button class="btn btn-ghost" data-action="bulkall">Выбрать все</button><button class="btn btn-ghost" data-action="bulkcancel">Отмена</button><button class="btn-danger" data-action="bulkdel" style="margin-left:auto">Удалить ('+S.selected.size+')</button></div>':'';
+ const l=filteredJ();
+ if(!l.length){$('#jlist').innerHTML='<div class="empty-j">Ничего не найдено. Измените фильтр или сохраните новую оценку из формы.</div>';return;}
+ $('#jlist').innerHTML=l.map(j=>'<div class="jrow'+(S.filter.sort==='manual'?' draggable':'')+'" data-id="'+j.id+'" data-action="drawer"'+(S.filter.sort==='manual'?' draggable="true"':'')+'>'+
+  (S.bulk?'<input type="checkbox" class="cb" data-id="'+j.id+'"'+(S.selected.has(j.id)?' checked':'')+' aria-label="Выбрать">':'')+
+  '<div class="who"><b>'+esc(j.label)+'</b><span>'+FEATS.map((f,i)=>f.k+' '+j.vals[i].toFixed(1)).join(' · ')+'</span></div>'+
+  '<span class="jbadge c'+j.cluster+'">№'+j.cluster+' '+SHORT[j.cluster]+'</span><span class="dt">'+j.date+'</span>'+
+  (S.filter.sort==='manual'?'<span class="drag"></span>':'')+'</div>').join('');}
+function openDrawer(id){const j=S.journal.find(x=>x.id===id);if(!j)return;S.drawerId=id;const co=centOrig(j.cluster);const r=compute(j.vals);
+ $('#drawerRoot').innerHTML='<div class="scrim" data-action="closedrawer"></div><aside class="drawer"><button class="icon-btn x" data-action="closedrawer" aria-label="Закрыть">✕</button>'+
+ '<span class="jbadge c'+j.cluster+'">Кластер №'+j.cluster+'</span><h3>'+esc(j.label)+'</h3><div class="dd">'+j.date+' · '+GROUP[j.cluster]+'</div>'+
+ '<div class="rec">'+REC[j.cluster]+'</div>'+
+ '<table class="ct"><thead><tr><th>Признак</th><th>Введено</th><th>Центроид</th></tr></thead><tbody>'+
+ FEATS.map((f,i)=>'<tr><td>'+f.k+'</td><td>'+j.vals[i].toFixed(2)+'</td><td>'+co[i].toFixed(2)+'</td></tr>').join('')+'</tbody></table>'+
+ '<div class="kv" style="margin-top:10px">Расстояния: '+r.d.map((d,i)=>'№'+i+'='+d.toFixed(2)).join(' · ')+'</div>'+
+ '<div class="d-actions"><button class="btn btn-primary" data-action="edit" data-id="'+j.id+'" style="flex:1;justify-content:center">Изменить</button><button class="btn-danger" data-action="del" data-id="'+j.id+'">Удалить</button></div></aside>';}
+function closeDrawer(){S.drawerId=null;$('#drawerRoot').innerHTML='';}
+/* export */
+function dl(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
+function csv(){const rows=[['Метка','Дата','Кластер','Группа','Crea','HGB','Urea','Glu']];filteredJ().forEach(j=>rows.push([j.label,j.date,j.cluster,SHORT[j.cluster],...j.vals]));
+ dl('nefro-journal.csv','\uFEFF'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv;charset=utf-8');toast('CSV выгружен');}
+function json(){dl('nefro-journal.json',JSON.stringify(filteredJ(),null,2),'application/json');toast('JSON выгружен');}
+/* model static */
+function buildModel(){$('#kbars').innerHTML=KSCAN.map((o,i)=>'<div class="kbar"><div class="col" style="height:'+(o.s/0.5*100).toFixed(0)+'%;background:'+(o.k===3?'var(--magenta)':['var(--blue)','var(--mint)','var(--lav)','var(--line2)'][i])+'"></div><span>k='+o.k+' · '+o.s+'</span></div>').join('');
+ $('#ctBody').innerHTML=[0,1,2].map(i=>{const c=centOrig(i);return '<tr><td><span class="jbadge c'+i+'">№'+i+'</span></td><td>'+SHORT[i]+(i===1?' (диабет.)':'')+'</td>'+c.map(v=>'<td>'+v.toFixed(2)+'</td>').join('')+'<td>'+SIZES[i]+'</td></tr>';}).join('');}
+function countUp(){document.querySelectorAll('[data-count]').forEach(el=>{const t=parseFloat(el.dataset.count),dec=+el.dataset.dec;const st=performance.now();
+ const tick=n=>{const p=Math.min(1,(n-st)/700);el.textContent=(t*(1-Math.pow(1-p,3))).toFixed(dec);if(p<1)requestAnimationFrame(tick);};requestAnimationFrame(tick);});}
+function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),{threshold:.06});
+ document.querySelectorAll('.reveal:not(.in)').forEach(el=>io.observe(el));}
+function themeIcon(){$('#themeBtn').innerHTML=document.documentElement.dataset.theme==='dark'
+ ?'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>'
+ :'<svg class="ic" viewBox="0 0 24 24"><path d="M20 13.5A8.5 8.5 0 0 1 10.5 4 8.5 8.5 0 1 0 20 13.5z"/></svg>';}
+/* events */
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-action]');if(!t)return;const a=t.dataset.action;
+ if(a==='drawer'&&ev.target.closest('.cb'))return;
+ switch(a){
+  case 'theme':{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('nefro.theme',d.dataset.theme);}catch(e){}themeIcon();renderScatter();break;}
+  case 'example':setForm(EX[+t.dataset.i]);liveUpdate();break;
+  case 'reset':setForm([null,null,null,null].map((_,i)=>FEATS[i].med));FEATS.forEach((f,i)=>{$('#num'+i).value='';$('#rng'+i).value=f.med;});liveUpdate();break;
+  case 'compute':liveUpdate();toast('Кластер определён: №'+(S.last?S.last.k:'—'));break;
+  case 'save':{const r=readForm();if(!r){toast('Исправьте некорректные поля');break;}
+   const c=compute(r.vals).k;const label=$('#labelInput').value.trim()||('Оценка '+(S.journal.length+1));
+   if(S.editId){const j=S.journal.find(x=>x.id===S.editId);if(j){j.label=label;j.vals=r.vals;j.cluster=c;j.date=todayISO();}S.editId=null;$('#saveBtn').textContent='Сохранить в журнал';toast('Оценка обновлена');}
+   else{S.journal.unshift({id:uid(),label,date:todayISO(),vals:r.vals,cluster:c});toast('Оценка сохранена в журнал');}
+   saveJ();$('#labelInput').value='';renderJournal();break;}
+  case 'bulk':S.bulk=!S.bulk;if(!S.bulk)S.selected.clear();renderJournal();break;
+  case 'bulkcancel':S.bulk=false;S.selected.clear();renderJournal();break;
+  case 'bulkall':filteredJ().forEach(j=>S.selected.add(j.id));renderJournal();break;
+  case 'bulkdel':deleteIds([...S.selected]);S.selected.clear();S.bulk=false;renderJournal();break;
+  case 'view':S.filter.cluster=S.views[+t.dataset.i].cluster;$('#jCluster').value=S.filter.cluster;renderJournal();break;
+  case 'saveview':{const n=prompt('Название вида:','Мой вид');if(n&&n.trim()){S.views.push({name:n.trim(),cluster:S.filter.cluster});renderJournal();toast('Вид сохранён');}break;}
+  case 'csv':csv();break;
+  case 'json':json();break;
+  case 'drawer':openDrawer(t.dataset.id);break;
+  case 'closedrawer':closeDrawer();break;
+  case 'edit':{const j=S.journal.find(x=>x.id===t.dataset.id);if(j){S.editId=j.id;setForm(j.vals);$('#labelInput').value=j.label;$('#saveBtn').textContent='Сохранить изменения';closeDrawer();liveUpdate();$('#form').scrollIntoView({behavior:'smooth'});}break;}
+  case 'del':deleteIds([t.dataset.id]);break;
+  case 'undo':undo();break;
+ }});
+document.addEventListener('input',ev=>{const id=ev.target.id;
+ if(id&&id.startsWith('rng')){const i=+ev.target.dataset.i;$('#num'+i).value=ev.target.value;liveUpdate();}
+ else if(id&&id.startsWith('num')){const i=+ev.target.dataset.i;const v=parseFloat(ev.target.value);if(!isNaN(v))$('#rng'+i).value=Math.min(FEATS[i].max,Math.max(FEATS[i].min,v));liveUpdate();}
+ else if(id==='jSearch'){S.filter.q=ev.target.value;renderJournal();}});
+document.addEventListener('change',ev=>{const id=ev.target.id;
+ if(id==='projSel'){S.proj=ev.target.value;renderScatter();}
+ else if(id==='jCluster'){S.filter.cluster=ev.target.value;renderJournal();}
+ else if(id==='jSort'){S.filter.sort=ev.target.value;renderJournal();}
+ else if(ev.target.classList.contains('cb')){const jid=ev.target.dataset.id;ev.target.checked?S.selected.add(jid):S.selected.delete(jid);
+   const b=$('#bulkbar b');if(b)b.textContent='Выбрано: '+S.selected.size;}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeDrawer();});
+document.addEventListener('dragstart',ev=>{const r=ev.target.closest('.jrow.draggable');if(!r)return;S.dragId=r.dataset.id;r.classList.add('dragging');ev.dataTransfer.effectAllowed='move';});
+document.addEventListener('dragover',ev=>{if(!S.dragId)return;const r=ev.target.closest('.jrow.draggable');if(!r||r.dataset.id===S.dragId)return;ev.preventDefault();
+ document.querySelectorAll('.drop-before,.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));
+ const b=r.getBoundingClientRect();r.classList.add(ev.clientY<b.top+b.height/2?'drop-before':'drop-after');});
+document.addEventListener('drop',ev=>{if(!S.dragId)return;const r=ev.target.closest('.jrow.draggable');if(!r)return;ev.preventDefault();
+ const before=r.classList.contains('drop-before');const target=r.dataset.id;
+ const item=S.journal.find(x=>x.id===S.dragId);S.journal=S.journal.filter(x=>x.id!==S.dragId);
+ const ti=S.journal.findIndex(x=>x.id===target);S.journal.splice(before?ti:ti+1,0,item);
+ S.dragId=null;saveJ();renderJournal();toast('Порядок обновлён');});
+document.addEventListener('dragend',()=>{S.dragId=null;document.querySelectorAll('.dragging,.drop-before,.drop-after').forEach(x=>x.classList.remove('dragging','drop-before','drop-after'));});
+/* init */
+try{const th=localStorage.getItem('nefro.theme');if(th)document.documentElement.dataset.theme=th;}catch(e){}
+try{loadJ();buildFeats();buildModel();themeIcon();setForm(EX[0]);liveUpdate();renderJournal();countUp();reveal();}
+catch(e){document.body.insertAdjacentHTML('afterbegin','<div style="position:fixed;top:70px;left:50%;tra
+</script>
+<script>
+(function(){
+'use strict';
+var D=document;
+function el(id){return D.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+var FEATS=[{k:'Crea',name:'Креатинин',unit:'мг/дл',min:0.2,max:15,step:0.01,med:1.83},{k:'HGB',name:'Гемоглобин',unit:'г/дл',min:3,max:20,step:0.1,med:11.5},{k:'Urea',name:'Мочевина',unit:'мг/дл',min:5,max:300,step:0.1,med:58.2},{k:'Glu',name:'Глюкоза',unit:'мг/дл',min:20,max:600,step:1,med:120}];
+var MEAN=[3.2701678260869564,11.606782608695651,76.61241739130435,142.94619130434782];
+var SCALE=[4.114396800272827,3.6368317668771963,56.396881266529284,76.89131139538804];
+var CENT=[[-0.4096,0.3168,-0.5179,-0.3305],[-0.1984,-0.1116,-0.032,2.5726],[1.0232,-0.7071,1.2241,-0.0447]];
+var GROUP=['лёгкая','средняя · диабетический подпрофиль','тяжёлая'];
+var SHORT=['лёгкая','средняя','тяжёлая'];
+var REC=['наблюдение у терапевта, контроль анализов 1 раз в 6–12 мес','плановая консультация нефролога и эндокринолога, контроль 1 раз в 3–6 мес','срочное направление к нефрологу, расширенное обследование'];
+var CCOL=['var(--green)','var(--amber)','var(--red)'];
+var SIZES=[738,100,312];
+var EX=[[1.2,13.5,40,95],[2.2,11,70,320],[7,9,150,140]];
+function co(i){return CENT[i].map(function(z,j){return z*SCALE[j]+MEAN[j];});}
+function calc(v){var z=v.map(function(x,j){return (x-MEAN[j])/SCALE[j];});var d=CENT.map(function(c){return c.reduce(function(a,cv,j){return a+Math.pow(z[j]-cv[j],2);},0);});var k=0;d.forEach(function(x,i){if(x<d[k])k=i;});return {d:d,k:k};}
+var cloud=(function(){var s=42;function r(){s=(s*1664525+1013904223)%4294967296;return s/4294967296;}function g(){return (r()+r()+r()+r()-2)/2;}var out=[];var sp=[[0.6,1.2,20,40],[0.5,1,15,60],[2,1.2,30,40]];var ns=[46,14,26];for(var i=0;i<3;i++){var c=co(i);for(var n=0;n<ns[i];n++){out.push({v:c.map(function(m,j){return Math.min(FEATS[j].max,Math.max(FEATS[j].min,m+g()*sp[i][j]));}),c:i});}}return out;})();
+var J=[],uidc=0;function uid(){return 'r'+(++uidc)+Date.now().toString(36);}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+var vals=EX[0].slice(),last=null,proj='cu',flt={q:'',cluster:'all',sort:'new'},bulk=false,sel={},editId=null,drawerId=null,undoP=null;
+var VIEWS=[{name:'Все',cluster:'all'},{name:'Лёгкие',cluster:'0'},{name:'Диабетический',cluster:'1'},{name:'Тяжёлые',cluster:'2'}];
+function seed(){J=[['Пациент А-104','2026-12-18',[1.5,12.8,48,118]],['Пациент Б-211','2026-12-17',[2.4,11.2,75,341]],['Пациент В-317','2026-12-16',[7.5,9,146,140]],['Пациент А-118','2026-12-15',[1.3,13.2,44,102]],['Пациент В-329','2026-12-14',[6.8,9.4,138,150]]].map(function(a){return {id:uid(),label:a[0],date:a[1],vals:a[2],cluster:calc(a[2]).k};});}
+function toast(msg,act){var t=D.createElement('div');t.className='toast';t.innerHTML='<span>'+esc(msg)+'</span>'+(act?'<button class="t-act" data-action="undo">Отменить</button>':'');el('toasts').appendChild(t);setTimeout(function(){t.classList.add('out');setTimeout(function(){t.remove();},260);},act?6000:3500);}
+function buildFields(){if(el('num0'))return;el('feats').innerHTML=FEATS.map(function(f,i){return '<div class="feat" id="feat'+i+'"><div class="fl"><label for="num'+i+'">'+f.name+'</label><span>'+f.unit+'</span></div><div class="fr"><input type="range" id="rng'+i+'" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" data-i="'+i+'"><input type="number" id="num'+i+'" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" data-i="'+i+'" placeholder="'+f.med+'"></div><div class="err">Введите положительное число</div></div>';}).join('');}
+function setForm(v){v.forEach(function(x,i){el('num'+i).value=x;el('rng'+i).value=Math.min(FEATS[i].max,Math.max(FEATS[i].min,x));el('feat'+i).classList.remove('invalid');});}
+function readForm(){var v=[],imp=[],bad=false;FEATS.forEach(function(f,i){var raw=el('num'+i).value.trim().replace(',','.');var x;if(raw===''){x=f.med;imp.push(f.k);}else{x=parseFloat(raw);if(isNaN(x)||x<=0){bad=true;el('feat'+i).classList.add('invalid');return;}}el('feat'+i).classList.remove('invalid');v.push(x);});return bad?null:{v:v,imp:imp};}
+function live(){var r=readForm();if(!r)return;vals=r.v;var c=calc(r.v);last={v:r.v,imp:r.imp,d:c.d,k:c.k};result();bars();scatter();}
+function result(){if(!last)return;var c=co(last.k);el('result').innerHTML='<div class="result-head"><span class="cluster-badge c'+last.k+'">Кластер №'+last.k+'</span><span class="group-name">'+GROUP[last.k]+'</span></div><div class="rec">'+REC[last.k]+'</div><div class="kv">Профиль кластера (средние): <b>'+FEATS.map(function(f,j){return f.k+' '+c[j].toFixed(2);}).join(' · ')+'</b></div><div class="kv">Введённые значения: <b>'+last.v.map(function(x){return x.toFixed(2);}).join(' · ')+'</b></div>'+(last.imp.length?'<div class="kv" style="color:var(--amber)">Заполнено медианой: <b>'+last.imp.join(', ')+'</b></div>':'');}
+function bars(){if(!last)return;var mx=Math.max.apply(null,last.d)||1;el('bars').innerHTML=last.d.map(function(d,i){return '<div class="dbar'+(i===last.k?' win':'')+'"><span style="color:'+CCOL[i]+'">№'+i+' '+SHORT[i]+'</span><div class="track"><div class="fill" style="width:'+(d/mx*100).toFixed(1)+'%;background:'+CCOL[i]+'"></div></div><span class="val">'+d.toFixed(2)+'</span></div>';}).join('');}
+function scatter(){var P={cu:[0,2],ch:[0,1],cg:[0,3]}[proj];var xi=P[0],yi=P[1];var pts=cloud.map(function(p){return [p.v[xi],p.v[yi],p.c];});var cents=[0,1,2].map(function(i){var c=co(i);return [c[xi],c[yi],i];});var all=pts.concat(cents);if(last)all.push([last.v[xi],last.v[yi],-1]);var xs=all.map(function(p){return p[0];}),ys=all.map(function(p){return p[1];});var xmn=Math.min.apply(null,xs),xmx=Math.max.apply(null,xs),ymn=Math.min.apply(null,ys),ymx=Math.max.apply(null,ys);var px=(xmx-xmn)*0.08||1,py=(ymx-ymn)*0.08||1;function X(v){return 50+(v-(xmn-px))/((xmx+px)-(xmn-px))*560;}function Y(v){return 300-(v-(ymn-py))/((ymx+py)-(ymn-py))*270;}var g='';for(var i=0;i<=4;i++){var yy=30+i*67.5;g+='<line x1="50" y1="'+yy+'" x2="610" y2="'+yy+'" stroke="var(--line)"/>';g+='<text x="44" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="var(--faint)">'+((ymn-py)+((ymx+py)-(ymn-py))*(1-i/4)).toFixed(0)+'</text>';g+='<text x="'+(50+i*140)+'" y="322" text-anchor="middle" font-size="10" fill="var(--faint)">'+((xmn-px)+((xmx+px)-(xmn-px))*i/4).toFixed(1)+'</text>';}var dots=pts.map(function(p){return '<circle cx="'+X(p[0]).toFixed(1)+'" cy="'+Y(p[1]).toFixed(1)+'" r="3.2" fill="'+CCOL[p[2]]+'" opacity=".75"/>';}).join('');var cd=cents.map(function(c){return '<path d="M'+X(c[0])+' '+(Y(c[1])-7)+'L'+(X(c[0])+7)+' '+Y(c[1])+'L'+X(c[0])+' '+(Y(c[1])+7)+'L'+(X(c[0])-7)+' '+Y(c[1])+'Z" fill="'+CCOL[c[2]]+'" stroke="var(--surface)" stroke-width="2"/>';}).join('');var pt=last?'<circle class="pulse-pt" cx="'+X(last.v[xi])+'" cy="'+Y(last.v[yi])+'" r="7" fill="var(--blue)" stroke="var(--surface)" stroke-width="2.5"/>':'';el('scatter').innerHTML=g+dots+cd+pt+'<text x="330" y="336" text-anchor="middle" font-size="11" fill="var(--muted)" font-weight="800">'+FEATS[xi].k+' ('+FEATS[xi].unit+')</text><text x="14" y="20" font-size="11" fill="var(--muted)" font-weight="800">'+FEATS[yi].k+' ('+FEATS[yi].unit+')</text>';el('legend').innerHTML=SHORT.map(function(s,i){return '<span><i style="background:'+CCOL[i]+'"></i>'+s+'</span>';}).join('')+'<span><i class="dia" style="background:var(--magenta)"></i>центроиды</span><span><i style="background:var(--blue)"></i>текущий пациент</span>';}
+function fJ(){var l=J.slice();if(flt.q)l=l.filter(function(j){return j.label.toLowerCase().indexOf(flt.q.toLowerCase())>=0;});if(flt.cluster!=='all')l=l.filter(function(j){return String(j.cluster)===flt.cluster;});if(flt.sort==='new')l.sort(function(a,b){return b.date.localeCompare(a.date);});else if(flt.sort==='old')l.sort(function(a,b){return a.date.localeCompare(b.date);});else if(flt.sort==='cluster')l.sort(function(a,b){return a.cluster-b.cluster;});return l;}
+function views(){el('views').innerHTML=VIEWS.map(function(v,i){return '<button class="view-chip'+(flt.cluster===v.cluster?' on':'')+'" data-action="view" data-i="'+i+'">'+esc(v.name)+'</button>';}).join('')+'<button class="view-chip" data-action="saveview">＋ Сохранить вид</button>';}
+function journal(){views();var n=Object.keys(sel).length;el('bulkbar').innerHTML=bulk?'<div class="bulkbar"><b>Выбрано: '+n+'</b><button class="btn btn-ghost" data-action="bulkall">Выбрать все</button><button class="btn btn-ghost" data-action="bulkcancel">Отмена</button><button class="btn-danger" data-action="bulkdel" style="margin-left:auto">Удалить ('+n+')</button></div>':'';var l=fJ();if(!l.length){el('jlist').innerHTML='<div class="empty-j">Ничего не найдено.</div>';return;}el('jlist').innerHTML=l.map(function(j){return '<div class="jrow" data-id="'+j.id+'" data-action="drawer">'+(bulk?'<input type="checkbox" class="cb" data-id="'+j.id+'"'+(sel[j.id]?' checked':'')+'>':'')+'<div class="who"><b>'+esc(j.label)+'</b><span>'+FEATS.map(function(f,i){return f.k+' '+j.vals[i].toFixed(1);}).join(' · ')+'</span></div><span class="jbadge c'+j.cluster+'">№'+j.cluster+' '+SHORT[j.cluster]+'</span><span class="dt">'+j.date+'</span></div>';}).join('');}
+function drawer(id){var j=null;J.forEach(function(x){if(x.id===id)j=x;});if(!j)return;drawerId=id;var c=co(j.cluster),r=calc(j.vals);el('drawerRoot').innerHTML='<div class="scrim" data-action="closedrawer"></div><aside class="drawer"><button class="icon-btn x" data-action="closedrawer">✕</button><span class="jbadge c'+j.cluster+'">Кластер №'+j.cluster+'</span><h3>'+esc(j.label)+'</h3><div class="dd">'+j.date+' · '+GROUP[j.cluster]+'</div><div class="rec">'+REC[j.cluster]+'</div><table class="ct"><thead><tr><th>Признак</th><th>Введено</th><th>Центроид</th></tr></thead><tbody>'+FEATS.map(function(f,i){return '<tr><td>'+f.k+'</td><td>'+j.vals[i].toFixed(2)+'</td><td>'+c[i].toFixed(2)+'</td></tr>';}).join('')+'</tbody></table><div class="kv" style="margin-top:10px">Расстояния: '+r.d.map(function(d,i){return '№'+i+'='+d.toFixed(2);}).join(' · ')+'</div><div class="d-actions"><button class="btn btn-primary" data-action="edit" data-id="'+j.id+'" style="flex:1;justify-content:center">Изменить</button><button class="btn-danger" data-action="del" data-id="'+j.id+'">Удалить</button></div></aside>';}
+function closeDrawer(){drawerId=null;el('drawerRoot').innerHTML='';}
+function del(ids){if(undoP)clearTimeout(undoP.t);var rem=J.filter(function(j){return ids.indexOf(j.id)>=0;});J=J.filter(function(j){return ids.indexOf(j.id)<0;});undoP={items:rem,t:setTimeout(function(){undoP=null;},6000)};toast(rem.length===1?'Оценка удалена':'Удалено: '+rem.length,true);if(drawerId&&ids.indexOf(drawerId)>=0)closeDrawer();journal();}
+function undo(){if(!undoP)return;clearTimeout(undoP.t);J=J.concat(undoP.items);undoP=null;journal();toast('Восстановлено');}
+function dl(name,content,type){var a=D.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:type}));a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1500);}
+function fillStatic(){if(el('ctBody')&&!el('ctBody').innerHTML.trim()){el('ctBody').innerHTML=[0,1,2].map(function(i){var c=co(i);return '<tr><td><span class="jbadge c'+i+'">№'+i+'</span></td><td>'+SHORT[i]+'</td>'+c.map(function(v){return '<td>'+v.toFixed(2)+'</td>';}).join('')+'<td>'+SIZES[i]+'</td></tr>';}).join('');}if(el('kbars')&&!el('kbars').innerHTML.trim()){el('kbars').innerHTML=[{k:2,s:0.416},{k:3,s:0.454},{k:4,s:0.458},{k:5,s:0.372}].map(function(o){return '<div class="kbar"><div class="col" style="height:'+(o.s/0.5*100).toFixed(0)+'%;background:'+(o.k===3?'var(--magenta)':'var(--blue)')+'"></div><span>k='+o.k+' · '+o.s+'</span></div>';}).join('');}D.querySelectorAll('[data-count]').forEach(function(e){e.textContent=(+e.dataset.count).toFixed(+e.dataset.dec||0);});D.querySelectorAll('.reveal').forEach(function(e){e.classList.add('in');});}
+function themeIcon(){var b=el('themeBtn');if(!b)return;b.innerHTML=D.documentElement.dataset.theme==='dark'?'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>':'<svg class="ic" viewBox="0 0 24 24"><path d="M20 13.5A8.5 8.5 0 0 1 10.5 4 8.5 8.5 0 1 0 20 13.5z"/></svg>';}
+function theme(){var d=D.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';themeIcon();scatter();}
+D.addEventListener('click',function(ev){var t=ev.target.closest('[data-action]');if(!t)return;ev.stopPropagation();var a=t.dataset.action;
+ if(a==='example'){setForm(EX[+t.dataset.i]);live();}
+ else if(a==='reset'){FEATS.forEach(function(f,i){el('num'+i).value='';el('rng'+i).value=f.med;el('feat'+i).classList.remove('invalid');});live();}
+ else if(a==='compute'){live();toast('Кластер определён: №'+(last?last.k:'—'));}
+ else if(a==='save'){var r=readForm();if(!r){toast('Исправьте поля');return;}var k=calc(r.v).k;var label=el('labelInput').value.trim()||('Оценка '+(J.length+1));if(editId){J.forEach(function(j){if(j.id===editId){j.label=label;j.vals=r.v;j.cluster=k;j.date=today();}});editId=null;el('saveBtn').textContent='Сохранить в журнал';toast('Обновлено');}else{J.unshift({id:uid(),label:label,date:today(),vals:r.v,cluster:k});toast('Сохранено в журнал');}el('labelInput').value='';journal();}
+ else if(a==='theme'){theme();}
+ else if(a==='bulk'){bulk=!bulk;if(!bulk)sel={};journal();}
+ else if(a==='bulkcancel'){bulk=false;sel={};journal();}
+ else if(a==='bulkall'){fJ().forEach(function(j){sel[j.id]=1;});journal();}
+ else if(a==='bulkdel'){del(Object.keys(sel));sel={};bulk=false;journal();}
+ else if(a==='view'){flt.cluster=VIEWS[+t.dataset.i].cluster;el('jCluster').value=flt.cluster;journal();}
+ else if(a==='saveview'){var n=prompt('Название вида:','Мой вид');if(n&&n.trim()){VIEWS.push({name:n.trim(),cluster:flt.cluster});journal();}}
+ else if(a==='csv'){var rows=[['Метка','Дата','Кластер','Crea','HGB','Urea','Glu']];fJ().forEach(function(j){rows.push([j.label,j.date,j.cluster].concat(j.vals));});dl('nefro.csv','\uFEFF'+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(';');}).join('\n'),'text/csv');toast('CSV выгружен');}
+ else if(a==='json'){dl('nefro.json',JSON.stringify(fJ(),null,2),'application/json');toast('JSON выгружен');}
+ else if(a==='drawer'){if(ev.target.closest('.cb'))return;drawer(t.dataset.id);}
+ else if(a==='closedrawer'){closeDrawer();}
+ else if(a==='edit'){var j=null;J.forEach(function(x){if(x.id===t.dataset.id)j=x;});if(j){editId=j.id;setForm(j.vals);el('labelInput').value=j.label;el('saveBtn').textContent='Сохранить изменения';closeDrawer();live();el('form').scrollIntoView({behavior:'smooth'});}}
+ else if(a==='del'){del([t.dataset.id]);}
+ else if(a==='undo'){undo();}
+},true);
+D.addEventListener('input',function(ev){var id=ev.target.id;if(!id)return;
+ if(id.indexOf('rng')===0){ev.stopPropagation();var i=+ev.target.dataset.i;el('num'+i).value=ev.target.value;live();}
+ else if(id.indexOf('num')===0){ev.stopPropagation();var i2=+ev.target.dataset.i;var v=parseFloat(ev.target.value);if(!isNaN(v))el('rng'+i2).value=Math.min(FEATS[i2].max,Math.max(FEATS[i2].min,v));live();}
+ else if(id==='jSearch'){ev.stopPropagation();flt.q=ev.target.value;journal();}
+},true);
+D.addEventListener('change',function(ev){var id=ev.target.id;
+ if(id==='projSel'){ev.stopPropagation();proj=ev.target.value;scatter();}
+ else if(id==='jCluster'){ev.stopPropagation();flt.cluster=ev.target.value;journal();}
+ else if(id==='jSort'){ev.stopPropagation();flt.sort=ev.target.value;journal();}
+ else if(ev.target.classList&&ev.target.classList.contains('cb')){ev.stopPropagation();var jid=ev.target.dataset.id;if(ev.target.checked)sel[jid]=1;else delete sel[jid];var b=el('bulkbar').querySelector('b');if(b)b.textContent='Выбрано: '+Object.keys(sel).length;}
+},true);
+D.addEventListener('keydown',function(ev){if(ev.key==='Escape')closeDrawer();},true);
+try{buildFields();fillStatic();if(!J.length)seed();setForm(EX[0]);live();journal();themeIcon();}catch(e){var d=D.createElement('div');d.style.cssText='position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:99;background:#E5484D;color:#fff;padding:10px 18px;border-radius:12px;font:700 13px sans-serif';d.textContent='Ошибка: '+e.message;D.body.appendChild(d);}
+})();
+</script>
+</body></html>
